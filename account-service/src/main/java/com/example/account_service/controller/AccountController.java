@@ -1,0 +1,74 @@
+package com.example.account_service.controller;
+
+import com.example.account_service.dto.AccountResponseDTO;
+import com.example.account_service.dto.CreateAccountRequestDTO;
+import com.example.account_service.service.AccountService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
+import java.text.Bidi;
+
+@RestController
+@RequestMapping("/api/v1/accounts")
+@Slf4j
+@RequiredArgsConstructor
+public class AccountController {
+    private final AccountService accountService;
+
+    @GetMapping("/{accountNumber}")
+    public ResponseEntity<AccountResponseDTO> getAccount(@PathVariable String accountNumber) {
+        return ResponseEntity.ok(this.accountService.getAccount(accountNumber));
+    }
+
+    @PostMapping
+    public ResponseEntity<AccountResponseDTO> createAccount(
+            @Valid @RequestBody CreateAccountRequestDTO accountRequestDTO
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(this.accountService.createAccount(accountRequestDTO));
+    }
+
+
+    @GetMapping("/{accountNumber}/balance")
+    public ResponseEntity<BigDecimal> getBalance(
+            @PathVariable String accountNumber
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(this.accountService.getBalance(accountNumber));
+    }
+
+    @PatchMapping("/{accountNumber}/block")
+    public ResponseEntity<String> blockAccount(@PathVariable String accountNumber) {
+        this.accountService.blockAccount(accountNumber);
+        return ResponseEntity.ok("Account blocked successfully!");
+    }
+
+    /**
+     * Deduct Balance
+     * Called by transaction service when transfer is initiated
+     */
+    @PutMapping("/{accountNumber}/deduct")
+    public ResponseEntity<> deductBalance(@PathVariable String accountNumber, @RequestParam BigDecimal amount) {
+        this.accountService.deductBalance(accountNumber, amount);
+        return ResponseEntity.ok("Balance deducted successfully!");
+    }
+
+
+    /**
+     * Compensating transaction endpoint
+     * Called by transaction service in 2 scenarios:
+     * 1. Fraud detected -> refund sender
+     * 2. Transaction completed -> Credit the receiver
+     */
+    @PutMapping("/{accountNumber}/credit")
+    public ResponseEntity<String> creditBalance(@PathVariable String accountNumber, @RequestParam BigDecimal amount) {
+        accountService.creditBalance(accountNumber, amount);
+        return ResponseEntity.ok("Balance credited successfully");
+    }
+
+
+}
