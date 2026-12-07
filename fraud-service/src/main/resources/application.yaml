@@ -1,6 +1,12 @@
 server:
   port: 8083
 
+fraud:
+  max-transactions-per-minute: 3
+  suspicious-amount-multiplier: 5
+  max-balance-percentage: 0.8
+  min-amount-for-balance-rule: 100
+
 spring:
   application:
     name: fraud-service
