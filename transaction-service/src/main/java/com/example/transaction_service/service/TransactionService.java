@@ -116,38 +116,45 @@ public class TransactionService {
         }
 
         String otpKey = "verification:otp" + transactionId;
-        String otpValue = redisTemplate.opsForValue().get(otpKey).toString();
 
-        if (otp == null) {
-            log.warn("OTP Expired for transaction {}", transactionId);
-            compensateTransaction(transaction, "OPT expired - transaction cancelled and amount refunded");
-            return mapToResponse(transaction);
+        // Atomic read + delete: the OTP can be consumed by one caller only
+        Object stored = redisTemplate.opsForValue().getAndDelete(otpKey);
+        boolean expired = stored == null;
+        boolean correct = !expired && stored.toString().equals(otp);
+
+        // Only one concurrent caller can win this transition; the loser must not run any side effect
+        TransactionStatus target = correct ? TransactionStatus.COMPLETED : TransactionStatus.FAILED;
+        if (transactionRepository.transition(transactionId, TransactionStatus.PENDING_VERIFICATION, target) == 0) {
+            log.warn("Transaction {} was already handled by another request", transactionId);
+            return mapToResponse(findTransaction(transactionId));
         }
 
-        if (!otpValue.equals(otp)) {
-            // BLOCK THE ACCOUNT NAD REFUND
+        Transaction current = findTransaction(transactionId);
+
+        if (correct) {
+            log.info("OTP verified successfully - completing transaction {}", transactionId);
+            completeTransaction(current);
+        } else if (expired) {
+            log.warn("OTP expired for transaction {}", transactionId);
+            compensateTransaction(current, "OTP expired - transaction cancelled and amount refunded");
+        } else {
             log.warn("Wrong OTP - blocking and refunding account for transaction: {}", transactionId);
-
-            redisTemplate.delete(otpKey);
-            blockAccountAndCompensate(transaction,
+            blockAccountAndCompensate(current,
                     "Wrong OTP entered - transaction cancelled and account blocked for security");
-            return mapToResponse(transaction);
         }
+        return mapToResponse(current);
+    }
 
-        // OTP Correct - complete transaction
-
-        log.info("OPT Verified successfully - completing transaction {}", transactionId);
-        redisTemplate.delete(otpKey);
-
-        completeTransaction(transaction);
-        return mapToResponse(transaction);
+    private Transaction findTransaction(String transactionId) {
+        return transactionRepository.findById(UUID.fromString(transactionId))
+                .orElseThrow(() -> new RuntimeException("Transaction not found"));
     }
 
     private void blockAccountAndCompensate(Transaction transaction, String reason) {
         Map<String, Object> payload = new HashMap<>();
 
         payload.put("transactionId", transaction.getId());
-        payload.put("senderAccountNumber", transaction.getSenderAccountNumber());
+        payload.put("accountNumber", transaction.getSenderAccountNumber());
         payload.put("reason", reason);
 
         kafkaTemplate.send(FRAUD_DETECTED_TOPIC, transaction.getId(), payload);
@@ -175,8 +182,13 @@ public class TransactionService {
     }
 
     public void processCleanResult(String transactionId) {
-        completeTransaction(transactionRepository.findById(UUID.fromString(transactionId))
-                .orElseThrow(() -> new RuntimeException("Transaction " + transactionId + " not found")));
+        Transaction transaction = findTransaction(transactionId);
+        if (transaction.getStatus() != TransactionStatus.PROCESSING) {
+            log.warn("Ignoring clean fraud result for transaction {} in status {}", transactionId,
+                    transaction.getStatus());
+            return;
+        }
+        completeTransaction(transaction);
     }
 
     private void compensateTransaction(Transaction transaction, String reason) {

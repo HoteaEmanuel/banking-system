@@ -52,6 +52,9 @@ public class AccountEventConsumer {
     ) {
         try {
             String accountNumber = (String) payload.get("accountNumber");
+            if (accountNumber == null || accountNumber.isBlank()) {
+                throw new IllegalArgumentException("fraud.detected event without accountNumber: " + payload);
+            }
             log.info("Fraud detected - blocking account: {}", accountNumber);
 
             accountService.blockAccount(accountNumber);
