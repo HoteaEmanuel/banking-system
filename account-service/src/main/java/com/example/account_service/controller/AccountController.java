@@ -68,5 +68,15 @@ public class AccountController {
         return ResponseEntity.ok("Balance credited successfully");
     }
 
+    /**
+     * Refund endpoint - called by transaction service when a transfer is cancelled/failed.
+     * Works on ACTIVE and BLOCKED accounts, fails for CLOSED ones.
+     */
+    @PutMapping("/{accountNumber}/refund")
+    public ResponseEntity<String> refundBalance(@PathVariable String accountNumber, @RequestParam BigDecimal amount) {
+        accountService.refundBalance(accountNumber, amount);
+        return ResponseEntity.ok("Balance refunded successfully");
+    }
+
 
 }

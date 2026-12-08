@@ -195,7 +195,7 @@ public class TransactionService {
         log.warn("SAGA COMPENSATION - refunding: {} amount: {}", transaction.getSenderAccountNumber(),
                 transaction.getAmount());
 
-        accountServiceClient.creditBalance(transaction.getSenderAccountNumber(), transaction.getAmount());
+        accountServiceClient.refundBalance(transaction.getSenderAccountNumber(), transaction.getAmount());
 
         Map<String, Object> payload = new HashMap<>();
 

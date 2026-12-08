@@ -137,6 +137,19 @@ public class AccountService {
     }
 
 
+    /**
+     * Refund a sender after a failed/cancelled transfer.
+     * Unlike creditBalance this also works on BLOCKED accounts (the account may have been
+     * blocked because of this very transaction). A CLOSED or missing account fails loudly.
+     */
+    @Transactional
+    public void refundBalance(String accountNumber, BigDecimal amount) {
+        log.info("Refunding account: {} with amount {}", accountNumber, amount);
+        if (accountRepository.refundIfNotClosed(accountNumber, amount, AccountStatus.CLOSED) == 0) {
+            throw new RuntimeException("Cannot refund - account not found or closed: " + accountNumber);
+        }
+    }
+
     private AccountResponseDTO createResponse(Account account) {
         AccountResponseDTO response = new AccountResponseDTO();
         response.setAccountHolderName(account.getAccountHolderName());
