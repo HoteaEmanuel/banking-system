@@ -35,6 +35,7 @@ public class AccountEventConsumer {
             accountService.creditBalance(receiverAccount, amount);
         } catch (Exception e) {
             log.error("Error crediting account: ", e.getMessage());
+            throw e;
         }
 
     }

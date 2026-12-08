@@ -7,12 +7,10 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
-import java.text.Bidi;
 
 @RestController
 @RequestMapping("/api/v1/accounts")
@@ -52,7 +50,7 @@ public class AccountController {
      * Called by transaction service when transfer is initiated
      */
     @PutMapping("/{accountNumber}/deduct")
-    public ResponseEntity<> deductBalance(@PathVariable String accountNumber, @RequestParam BigDecimal amount) {
+    public ResponseEntity<String> deductBalance(@PathVariable String accountNumber, @RequestParam BigDecimal amount) {
         this.accountService.deductBalance(accountNumber, amount);
         return ResponseEntity.ok("Balance deducted successfully!");
     }

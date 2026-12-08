@@ -13,5 +13,8 @@ import java.math.BigDecimal;
 public interface AccountServiceClient {
 
     @PutMapping("/api/v1/accounts/{accountNumber}/deduct")
-    public String deductBalance(@PathVariable String accountNumber, @RequestParam BigDecimal amount);
+    String deductBalance(@PathVariable String accountNumber, @RequestParam BigDecimal amount);
+
+    @PutMapping("/api/v1/accounts/{accountNumber}/credit")
+    ResponseEntity<String> creditBalance(@PathVariable String accountNumber, @RequestParam BigDecimal amount);
 }

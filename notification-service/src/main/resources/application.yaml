@@ -1,5 +1,7 @@
 server:
   port: 8084
+otp:
+  valid-minutes: 5
 
 spring:
   application:
