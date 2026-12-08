@@ -105,6 +105,7 @@ public class AccountService {
      */
     @Transactional
     public void deductBalance(String accountNumber, BigDecimal amount) {
+        requirePositive(amount);
         log.info("Deduct balance {} from account: {}", amount, accountNumber);
 
         Account account = this.accountRepository.findByAccountNumberAndAccountStatus(accountNumber,
@@ -127,6 +128,7 @@ public class AccountService {
      */
     @Transactional
     public void creditBalance(String accountNumber, BigDecimal amount) {
+        requirePositive(amount);
         log.info("Crediting account: {} with amount {}", accountNumber, amount);
         Account account = this.accountRepository.findByAccountNumberAndAccountStatus(accountNumber,
                         AccountStatus.ACTIVE)
@@ -144,9 +146,19 @@ public class AccountService {
      */
     @Transactional
     public void refundBalance(String accountNumber, BigDecimal amount) {
+        requirePositive(amount);
         log.info("Refunding account: {} with amount {}", accountNumber, amount);
         if (accountRepository.refundIfNotClosed(accountNumber, amount, AccountStatus.CLOSED) == 0) {
             throw new RuntimeException("Cannot refund - account not found or closed: " + accountNumber);
+        }
+    }
+
+    /**
+     * A negative amount would turn a deduct into a credit (and a credit/refund into a debit).
+     */
+    private void requirePositive(BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("Amount must be positive");
         }
     }
 
