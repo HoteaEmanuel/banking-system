@@ -84,6 +84,17 @@ public class TransactionEventConsumer {
         }
     }
 
+    @KafkaListener(topics = "transaction.credit.failed")
+    public void consumeCreditFailed(@Payload Map<String, Object> payload) {
+        try {
+            transactionService.processCreditFailed((String) payload.get("transactionId"),
+                    (String) payload.get("reason"));
+        } catch (Exception e) {
+            log.error("Error processing credit failure: {}", e.getMessage());
+            throw new RuntimeException(e);
+        }
+    }
+
     @KafkaListener(topics = "fraud.check.clean")
     public void consumeFraudCheckClean(@Payload Map<String, Object> payload) {
         try {

@@ -5,6 +5,7 @@ import com.example.account_service.dto.CreateAccountRequestDTO;
 import com.example.account_service.entity.Account;
 import com.example.account_service.entity.AccountStatus;
 import com.example.account_service.entity.AccountType;
+import com.example.account_service.exception.AccountNotActiveException;
 import com.example.account_service.repository.AccountRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -132,7 +133,7 @@ public class AccountService {
         log.info("Crediting account: {} with amount {}", accountNumber, amount);
         Account account = this.accountRepository.findByAccountNumberAndAccountStatus(accountNumber,
                         AccountStatus.ACTIVE)
-                .orElseThrow(() -> new RuntimeException("Account not found"));
+                .orElseThrow(() -> new AccountNotActiveException(accountNumber));
 
         account.setBalance(account.getBalance().add(amount));
         log.info("Balance Credited. New Balance: {}", account.getBalance());

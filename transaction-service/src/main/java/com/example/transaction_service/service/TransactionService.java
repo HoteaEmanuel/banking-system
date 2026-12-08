@@ -191,6 +191,23 @@ public class TransactionService {
         completeTransaction(transaction);
     }
 
+    /**
+     * The receiver could not be credited (blocked/closed/missing): fail the transaction and
+     * refund the sender. Only the first event for a COMPLETED transaction wins; duplicates are ignored.
+     * Sender and amount come from our own record, never from the event payload.
+     */
+    @Transactional
+    public void processCreditFailed(String transactionId, String reason) {
+        if (transactionRepository.transition(transactionId, TransactionStatus.COMPLETED,
+                TransactionStatus.FAILED) == 0) {
+            log.warn("Ignoring credit failure for transaction {} - not COMPLETED (already handled?)", transactionId);
+            return;
+        }
+        Transaction transaction = findTransaction(transactionId);
+        transaction.setFailureReason(reason);
+        compensateTransaction(transaction, "Receiver could not be credited - " + reason);
+    }
+
     private void compensateTransaction(Transaction transaction, String reason) {
         log.warn("SAGA COMPENSATION - refunding: {} amount: {}", transaction.getSenderAccountNumber(),
                 transaction.getAmount());
