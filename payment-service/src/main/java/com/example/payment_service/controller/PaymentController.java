@@ -1,0 +1,54 @@
+package com.example.payment_service.controller;
+
+import com.example.payment_service.dto.PaymentOrderResponse;
+import com.example.payment_service.dto.PaymentRequestDTO;
+import com.example.payment_service.service.PaymentService;
+import com.stripe.exception.SignatureVerificationException;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/v1/payments")
+@Slf4j
+@RequiredArgsConstructor
+public class PaymentController {
+    private final PaymentService paymentService;
+
+    /**
+     * Create a payment (account top-up).
+     */
+    @PostMapping("/create-order")
+    public ResponseEntity<PaymentOrderResponse> createPayment(@Valid @RequestBody PaymentRequestDTO requestDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(this.paymentService.createPaymentOrder(requestDTO));
+    }
+
+    /**
+     * Get a payment, e.g. for the UI to check the status after confirming with Stripe.js.
+     * TODO: look the payment up by id.
+     */
+    @GetMapping("/{paymentId}")
+    public ResponseEntity<PaymentOrderResponse> getPayment(@PathVariable String paymentId) {
+        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
+    }
+
+    /**
+     * Stripe webhook - called by Stripe (server-to-server), not by the UI.
+     * Needs the RAW request body (as a String) to verify the Stripe-Signature header.
+     * The service verifies the signature; 400 if it is invalid, 200 once the event was handled.
+     */
+    @PostMapping("/webhook")
+    public ResponseEntity<String> handleStripeWebhook(@RequestBody String payload,
+                                                      @RequestHeader("Stripe-Signature") String signature) {
+        try {
+            paymentService.handleStripeWebhook(payload, signature);
+            return ResponseEntity.ok("OK");
+        } catch (SignatureVerificationException e) {
+            log.warn("Rejected webhook with invalid Stripe signature");
+            return ResponseEntity.badRequest().body("Invalid signature");
+        }
+    }
+}
