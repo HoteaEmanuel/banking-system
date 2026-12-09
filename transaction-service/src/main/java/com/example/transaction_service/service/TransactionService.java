@@ -217,7 +217,7 @@ public class TransactionService {
         Map<String, Object> payload = new HashMap<>();
 
         payload.put("transactionId", transaction.getId());
-        payload.put("senderAccountNumber", transaction.getSenderAccountNumber());
+        payload.put("accountNumber", transaction.getSenderAccountNumber());
         payload.put("amount", transaction.getAmount());
         payload.put("reason", reason);
 
