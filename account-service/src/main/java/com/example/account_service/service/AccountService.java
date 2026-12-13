@@ -10,7 +10,9 @@ import com.example.account_service.exception.AccountNotActiveException;
 import com.example.account_service.exception.AccountNotFoundException;
 import com.example.account_service.exception.InsufficientFundsException;
 import com.example.account_service.mapper.AccountMapper;
+import com.example.account_service.entity.ProcessedPayment;
 import com.example.account_service.repository.AccountRepository;
+import com.example.account_service.repository.ProcessedPaymentRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +32,7 @@ import java.security.SecureRandom;
 public class AccountService {
     private final AccountRepository accountRepository;
     private final AccountMapper accountMapper;
+    private final ProcessedPaymentRepository processedPaymentRepository;
 
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -147,6 +150,30 @@ public class AccountService {
 
 
     /**
+     * Credits a completed top-up payment to the account, exactly once per payment id.
+     * The "already processed" marker is saved in the same transaction as the balance change.
+     * BLOCKED accounts are credited too (the customer's card was already charged);
+     * CLOSED or missing accounts are rejected.
+     *
+     * @return true if the account was credited, false if this payment was already credited
+     * @throws AccountNotActiveException if the account is closed or does not exist
+     */
+    @Transactional
+    public boolean creditPayment(String paymentId, String accountNumber, BigDecimal amount) {
+        requirePositive(amount);
+        if (processedPaymentRepository.existsById(paymentId)) {
+            log.info("Payment {} was already credited - ignoring duplicate", paymentId);
+            return false;
+        }
+        if (accountRepository.refundIfNotClosed(accountNumber, amount, AccountStatus.CLOSED) == 0) {
+            throw new AccountNotActiveException(accountNumber);
+        }
+        processedPaymentRepository.saveAndFlush(new ProcessedPayment(paymentId, accountNumber, amount, null));
+        log.info("Payment {} credited {} to account {}", paymentId, amount, accountNumber);
+        return true;
+    }
+
+    /**
      * Refund a sender after a failed/cancelled transfer.
      * Unlike creditBalance this also works on BLOCKED accounts (the account may have been
      * blocked because of this very transaction). A CLOSED or missing account fails loudly.
@@ -179,7 +206,6 @@ public class AccountService {
 
     /**
      * Generates unique 12 digit number
-     *
      * @return accountNumber
      */
     private String generateAccountNumber() {

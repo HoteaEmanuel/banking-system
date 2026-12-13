@@ -18,6 +18,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AccountEventConsumer {
     private static final String TRANSACTION_CREDIT_FAILED_TOPIC = "transaction.credit.failed";
+    private static final String PAYMENT_CREDIT_FAILED_TOPIC = "payment.credit.failed";
     private final AccountService accountService;
     private final KafkaTemplate<String, Object> kafkaTemplate;
 
@@ -57,6 +58,32 @@ public class AccountEventConsumer {
             throw e;
         }
 
+    }
+
+    /**
+     * Consume payment.completed (published by payment-service once Stripe confirmed the charge).
+     * Credits the paid amount to the account. Duplicate events are ignored.
+     */
+    @KafkaListener(topics = "payment.completed")
+    public void consumePaymentCompleted(@Payload Map<String, Object> payload) {
+        String paymentId = String.valueOf(payload.get("paymentId"));
+        String accountNumber = (String) payload.get("accountNumber");
+        BigDecimal amount = new BigDecimal(String.valueOf(payload.get("amount")));
+
+        try {
+            accountService.creditPayment(paymentId, accountNumber, amount);
+        } catch (AccountNotActiveException e) {
+            // The customer was charged but the account is closed/missing: retrying cannot help.
+            // Publish it so the charge can be refunded in Stripe.
+            log.error("Payment {} could not be credited to {}: {}", paymentId, accountNumber, e.getMessage());
+            Map<String, Object> failed = new HashMap<>();
+            failed.put("paymentId", paymentId);
+            failed.put("accountNumber", accountNumber);
+            failed.put("amount", amount);
+            failed.put("stripeIntentId", payload.get("stripeIntentId"));
+            failed.put("reason", "Account is closed or does not exist");
+            kafkaTemplate.send(PAYMENT_CREDIT_FAILED_TOPIC, paymentId, failed);
+        }
     }
 
     /**
