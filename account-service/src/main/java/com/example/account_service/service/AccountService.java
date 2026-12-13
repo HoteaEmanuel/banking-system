@@ -5,14 +5,18 @@ import com.example.account_service.dto.CreateAccountRequestDTO;
 import com.example.account_service.entity.Account;
 import com.example.account_service.entity.AccountStatus;
 import com.example.account_service.entity.AccountType;
+import com.example.account_service.exception.AccountAlreadyExistsException;
 import com.example.account_service.exception.AccountNotActiveException;
+import com.example.account_service.exception.AccountNotFoundException;
+import com.example.account_service.exception.InsufficientFundsException;
+import com.example.account_service.mapper.AccountMapper;
 import com.example.account_service.repository.AccountRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.actuate.logging.LoggersEndpoint;
-import org.springframework.http.ResponseEntity;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,7 +29,7 @@ import java.security.SecureRandom;
 @Slf4j
 public class AccountService {
     private final AccountRepository accountRepository;
-    private final LoggersEndpoint loggersEndpoint;
+    private final AccountMapper accountMapper;
 
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -34,12 +38,13 @@ public class AccountService {
         log.info("CREATING ACCOUNT FOR: {}", requestDTO.getEmail());
 
         if (accountRepository.existsByEmail(requestDTO.getEmail())) {
-            throw new RuntimeException("Account already exists for email");
+            throw new AccountAlreadyExistsException();
         }
 
         Account account = new Account();
         account.setAccountHolderName(requestDTO.getAccountHolderName());
         account.setEmail(requestDTO.getEmail());
+        account.setAccountType(requestDTO.getAccountType());
         account.setAccountStatus(AccountStatus.ACTIVE);
         account.setPhone(requestDTO.getPhone());
         account.setBalance(requestDTO.getInitialDeposit());
@@ -51,8 +56,9 @@ public class AccountService {
 
         log.info("Account created: {}", savedAccount);
 
-        return createResponse(savedAccount);
+        return accountMapper.toResponse(savedAccount);
     }
+
 
     /**
      * Returns the account associated with the account number
@@ -62,8 +68,8 @@ public class AccountService {
      */
     @Transactional(readOnly = true)
     public AccountResponseDTO getAccount(String accountNumber) {
-        return createResponse(this.accountRepository.findByAccountNumber(accountNumber)
-                .orElseThrow(() -> new RuntimeException("Account not found")));
+        return accountMapper.toResponse(this.accountRepository.findByAccountNumber(accountNumber)
+                .orElseThrow(() -> new AccountNotFoundException(accountNumber)));
     }
 
     /**
@@ -75,7 +81,7 @@ public class AccountService {
     @Transactional(readOnly = true)
     public BigDecimal getBalance(String accountNumber) {
         Account account = this.accountRepository.findByAccountNumber(accountNumber)
-                .orElseThrow(() -> new RuntimeException("Account not found"));
+                .orElseThrow(() -> new AccountNotFoundException(accountNumber));
 
         return account.getBalance();
     }
@@ -91,7 +97,7 @@ public class AccountService {
         log.info("Blocking account: {}", accountNumber);
         Account account = this.accountRepository.findByAccountNumberAndAccountStatus(accountNumber,
                         AccountStatus.ACTIVE)
-                .orElseThrow(() -> new RuntimeException("Account not found"));
+                .orElseThrow(() -> new AccountNotActiveException(accountNumber));
         account.setAccountStatus(AccountStatus.BLOCKED);
         log.info("Account blocked: {}", account);
     }
@@ -111,10 +117,10 @@ public class AccountService {
 
         Account account = this.accountRepository.findByAccountNumberAndAccountStatus(accountNumber,
                         AccountStatus.ACTIVE)
-                .orElseThrow(() -> new RuntimeException("Account not found"));
+                .orElseThrow(() -> new AccountNotActiveException(accountNumber));
 
         if (account.getBalance().compareTo(amount) < 0) {
-            throw new RuntimeException("Insufficient funds for account: " + accountNumber);
+            throw new InsufficientFundsException(accountNumber);
         }
         account.setBalance(account.getBalance().subtract(amount));
         log.info("Balance updated. New balance: {}", account.getBalance());
@@ -150,7 +156,7 @@ public class AccountService {
         requirePositive(amount);
         log.info("Refunding account: {} with amount {}", accountNumber, amount);
         if (accountRepository.refundIfNotClosed(accountNumber, amount, AccountStatus.CLOSED) == 0) {
-            throw new RuntimeException("Cannot refund - account not found or closed: " + accountNumber);
+            throw new AccountNotActiveException(accountNumber);
         }
     }
 
@@ -163,15 +169,12 @@ public class AccountService {
         }
     }
 
-    private AccountResponseDTO createResponse(Account account) {
-        AccountResponseDTO response = new AccountResponseDTO();
-        response.setAccountHolderName(account.getAccountHolderName());
-        response.setAccountStatus(account.getAccountStatus());
-        response.setAccountType(account.getAccountType());
-        response.setBalance(account.getBalance());
-        response.setCreatedAt(account.getCreatedAt());
-        response.setDailyTransactionLimit(account.getDailyTransactionLimit());
-        return response;
+    /**
+     * Returns one page of accounts (newest first).
+     */
+    @Transactional(readOnly = true)
+    public Page<AccountResponseDTO> getAllAccounts(Pageable pageable) {
+        return this.accountRepository.findAll(pageable).map(accountMapper::toResponse);
     }
 
     /**

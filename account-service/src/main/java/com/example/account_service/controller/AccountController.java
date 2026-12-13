@@ -6,6 +6,10 @@ import com.example.account_service.service.AccountService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -18,6 +22,14 @@ import java.math.BigDecimal;
 @RequiredArgsConstructor
 public class AccountController {
     private final AccountService accountService;
+    /**
+     * NOTE: once authentication exists this must be restricted to admins.
+     */
+    @GetMapping
+    public ResponseEntity<PagedModel<AccountResponseDTO>> getAllAccounts(
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(new PagedModel<>(this.accountService.getAllAccounts(pageable)));
+    }
 
     @GetMapping("/{accountNumber}")
     public ResponseEntity<AccountResponseDTO> getAccount(@PathVariable String accountNumber) {
@@ -36,7 +48,7 @@ public class AccountController {
     public ResponseEntity<BigDecimal> getBalance(
             @PathVariable String accountNumber
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(this.accountService.getBalance(accountNumber));
+        return ResponseEntity.ok(this.accountService.getBalance(accountNumber));
     }
 
     @PatchMapping("/{accountNumber}/block")

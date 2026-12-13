@@ -1,0 +1,90 @@
+### Account-service requests (IntelliJ HTTP Client / VS Code REST Client)
+### "host" is defined below, so no environment needs to be selected (requests go through the gateway).
+### Needs: MySQL, Kafka, account-service (:8081) and api-gateway (:8080) running.
+
+@host = http://localhost:8080
+
+### 1. Create an account (accountHolderName must be 10-100 chars, phone exactly 10 digits)
+### accountType: SAVING | FIXED_DEPOSIT | CURRENT
+### The server generates the 12-digit accountNumber; the script below saves it as
+### {{accountNumber}} and {{senderAccount}} for the other requests (and transactions.http).
+POST {{host}}/api/v1/accounts
+Content-Type: application/json
+
+{
+  "accountHolderName": "Test User Alpha",
+  "email": "alpha@example.com",
+  "phone": "0712345678",
+  "initialDeposit": 100.00,
+  "accountType": "SAVING"
+}
+
+> {%
+    client.global.set("accountNumber", response.body.accountNumber);
+    client.global.set("senderAccount", response.body.accountNumber);
+%}
+
+### 2. Create a second account (to test transfers); saved as {{receiverAccount}}
+### (emails and phones must be unique, change them if you run this again)
+POST {{host}}/api/v1/accounts
+Content-Type: application/json
+
+{
+  "accountHolderName": "Test User Beta",
+  "email": "beta@example.com",
+  "phone": "0787654321",
+  "initialDeposit": 50.00,
+  "accountType": "CURRENT"
+}
+
+> {%
+    client.global.set("receiverAccount", response.body.accountNumber);
+%}
+
+### 3. Validation errors (expects 400 with an "errors" map per field): short name, bad email, short phone, negative deposit
+POST {{host}}/api/v1/accounts
+Content-Type: application/json
+
+{
+  "accountHolderName": "Short",
+  "email": "not-an-email",
+  "phone": "123",
+  "initialDeposit": -1,
+  "accountType": "SAVING"
+}
+
+### 4a. List all accounts, paged (defaults: page=0, size=20, newest first)
+GET {{host}}/api/v1/accounts
+
+### 4b. List accounts with explicit paging and sorting
+GET {{host}}/api/v1/accounts?page=0&size=5&sort=createdAt,desc
+
+### 4c. Second page of 5
+GET {{host}}/api/v1/accounts?page=1&size=5
+
+### 4. Get an account
+GET {{host}}/api/v1/accounts/{{accountNumber}}
+
+### 5. Get the balance
+GET {{host}}/api/v1/accounts/{{accountNumber}}/balance
+
+### 6. Credit (called by transaction-service; handy to test directly)
+PUT {{host}}/api/v1/accounts/{{accountNumber}}/credit?amount=25.00
+
+### 7. Deduct
+PUT {{host}}/api/v1/accounts/{{accountNumber}}/deduct?amount=10.00
+
+### 8. Deduct more than the balance (expects 422 Unprocessable Entity, "Insufficient funds")
+PUT {{host}}/api/v1/accounts/{{accountNumber}}/deduct?amount=1000000
+
+### 9. Non-positive amount (expects 400 Bad Request)
+PUT {{host}}/api/v1/accounts/{{accountNumber}}/credit?amount=0
+
+### 10. Refund (works on ACTIVE and BLOCKED accounts)
+PUT {{host}}/api/v1/accounts/{{accountNumber}}/refund?amount=5.00
+
+### 11. Block the account (run last; credit/deduct are rejected afterwards)
+PATCH {{host}}/api/v1/accounts/{{accountNumber}}/block
+
+### 12. Unknown account (expects 404 Not Found, application/problem+json)
+GET {{host}}/api/v1/accounts/000000000000
