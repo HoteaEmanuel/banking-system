@@ -10,6 +10,10 @@ public class StripeConfig {
 
     @Bean
     public StripeClient stripeClient(@Value("${stripe.secret-key}") String secretKey) {
+        if (!secretKey.startsWith("sk_test_")) {
+            throw new IllegalStateException(
+                    "STRIPE_SECRET_KEY must be a Stripe TEST secret key (sk_test_...). Live keys are refused.");
+        }
         return new StripeClient(secretKey);
     }
 }

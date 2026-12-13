@@ -1,0 +1,51 @@
+### Payment-service requests (IntelliJ HTTP Client / VS Code REST Client)
+### "host" and "paymentHost" are defined below, so no environment needs to be selected.
+### Needs: docker compose up -d, payment-service, api-gateway.
+
+@host = http://localhost:8080
+@paymentHost = http://localhost:8085
+
+### 1. Create a payment order (top-up). Saves paymentId and clientSecret for the next requests.
+### Uses {{accountNumber}}: run request 1 in account-service/http/accounts.http first.
+POST {{host}}/api/v1/payments/create-order
+Content-Type: application/json
+
+{
+  "accountNumber": "{{accountNumber}}",
+  "amount": 25.00,
+  "description": "Test top-up"
+}
+
+> {%
+    client.global.set("paymentId", response.body.paymentId);
+    client.global.set("clientSecret", response.body.clientSecret);
+%}
+
+### 2. Validation error: non-positive amount (expects 400)
+POST {{host}}/api/v1/payments/create-order
+Content-Type: application/json
+
+{
+  "accountNumber": "{{accountNumber}}",
+  "amount": -5
+}
+
+### 3. Get a payment (currently 501 Not Implemented)
+GET {{host}}/api/v1/payments/{{paymentId}}
+
+### 4. Confirm the payment WITHOUT a UI: run this in a terminal (needs the Stripe CLI).
+###    The PaymentIntent id is the part of clientSecret before "_secret_".
+###    stripe payment_intents confirm pi_xxx --payment-method pm_card_visa          (succeeds)
+###    stripe payment_intents confirm pi_xxx --payment-method pm_card_chargeDeclined (fails)
+###    Webhooks reach the service only while this is running:
+###    stripe listen --events payment_intent.succeeded,payment_intent.payment_failed --forward-to localhost:8080/api/v1/payments/webhook
+
+### 5. Webhook - sent by Stripe only. A request without a valid signature is rejected (expects 400).
+POST {{host}}/api/v1/payments/webhook
+Content-Type: application/json
+Stripe-Signature: t=0,v1=invalid
+
+{}
+
+### 6. OpenAPI spec (import this URL into Postman: Import -> Link)
+GET {{paymentHost}}/v3/api-docs
