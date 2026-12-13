@@ -37,7 +37,7 @@ public class FraudDetectionService {
     public void checkTransaction(Map<String, Object> payload) {
         String transactionId = payload.get("transactionId").toString();
         String accountNumber = payload.get("senderAccountNumber").toString();
-        BigDecimal amount = (BigDecimal) payload.get("amount");
+        BigDecimal amount = new BigDecimal(String.valueOf(payload.get("amount")));
 
         // We need the balance so use the account service to fetch it
 
@@ -108,16 +108,15 @@ public class FraudDetectionService {
 
     private boolean isAmountSuspicious(String accountNumber, BigDecimal amount) {
         String avgKey = "fraud.avg_amount" + accountNumber;
-        Object o = redisTemplate.opsForValue().get(avgKey);
-        assert o != null;
-        String avgStr = o.toString();
+        Object stored = redisTemplate.opsForValue().get(avgKey);
 
-        if (avgStr == null) {
+        // First transaction of this account: nothing to compare against yet, start the average
+        if (stored == null) {
             redisTemplate.opsForValue().set(avgKey, amount.toString());
             return false;
         }
 
-        BigDecimal avgAmount = new BigDecimal(avgStr);
+        BigDecimal avgAmount = new BigDecimal(stored.toString());
 
         BigDecimal threshold = avgAmount.multiply(BigDecimal.valueOf(suspiciousAmountMultiplier));
 

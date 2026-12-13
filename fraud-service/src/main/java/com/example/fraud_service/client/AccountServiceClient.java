@@ -4,7 +4,7 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 
 import java.math.BigDecimal;
 
@@ -12,7 +12,7 @@ import java.math.BigDecimal;
 @Component
 public interface AccountServiceClient {
 
-    @PutMapping("/api/v1/accounts/{accountNumber}/balance")
+    @GetMapping("/api/v1/accounts/{accountNumber}/balance")
     BigDecimal getBalance(
             @PathVariable String accountNumber
     );

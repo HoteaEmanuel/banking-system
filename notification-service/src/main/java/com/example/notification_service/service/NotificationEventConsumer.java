@@ -26,13 +26,13 @@ public class NotificationEventConsumer {
             String transactionId = (String) payload.get("transactionId");
             String otp = (String) payload.get("otp");
             String reason = (String) payload.get("reason");
-            BigDecimal amount = (BigDecimal) payload.get("amount");
+            BigDecimal amount = new BigDecimal(String.valueOf(payload.get("amount")));
             log.info("Generating otp notification - transactionId: {}", transactionId);
 
             sendAlert("TRANSACTION VERIFICATION REQUIRED", String.format(
                             "Suspicious activity detected on your account. " + "Reason %s" + "A transaction of %s is pending verification. "
                                     + "Your OTP is: %s. Valid for %s minutes." + "If this wasn't you - ignore this message",
-                            reason,amount,otp,otpValidMinutes ),
+                            reason, amount, otp, otpValidMinutes),
                     accountNumber);
 
 
@@ -48,7 +48,7 @@ public class NotificationEventConsumer {
             String senderAccountNumber = (String) payload.get("senderAccountNumber");
             String receiverAccountNumber = (String) payload.get("receiverAccountNumber");
             String transactionId = (String) payload.get("transactionId");
-            BigDecimal amount = (BigDecimal) payload.get("amount");
+            BigDecimal amount = new BigDecimal(String.valueOf(payload.get("amount")));
             log.info("Transaction completed - transactionId: {}", transactionId);
             sendAlert("DEBIT ALERT",
                     String.format("%s debited from account %s", amount, senderAccountNumber), senderAccountNumber);
@@ -136,6 +136,11 @@ public class NotificationEventConsumer {
     }
 
     private void sendAlert(String subject, String message, String accountNumber) {
+        log.info("------------------------------------------------------------");
+        log.info("Account: {}", accountNumber);
+        log.info("Subject: {}", subject);
+        log.info("Message: {}", message);
+        log.info("------------------------------------------------------------");
 
     }
 }
