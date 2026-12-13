@@ -2,6 +2,7 @@ package com.example.transaction_service.service;
 
 
 import com.example.transaction_service.entity.Transaction;
+import com.example.transaction_service.exception.TransactionNotFoundException;
 import com.example.transaction_service.entity.TransactionStatus;
 import com.example.transaction_service.repository.TransactionRepository;
 import lombok.RequiredArgsConstructor;
@@ -39,11 +40,11 @@ public class TransactionEventConsumer {
         try {
             String accountNumber = (String) payload.get("accountNumber");
             String transactionId = (String) payload.get("transactionId");
-            BigDecimal amount = (BigDecimal) payload.get("amount");
+            BigDecimal amount = new BigDecimal(String.valueOf(payload.get("amount")));
             String reason = (String) payload.get("reason");
 
-            Transaction transaction = transactionRepository.findById(UUID.fromString(transactionId))
-                    .orElseThrow(() -> new RuntimeException("Transaction not found"));
+            Transaction transaction = transactionRepository.findById(transactionId)
+                    .orElseThrow(() -> new TransactionNotFoundException(transactionId));
 
             if (transaction.getStatus() != TransactionStatus.PROCESSING) {
                 log.warn("Transaction {} not PROCESSING - skipping", transactionId);

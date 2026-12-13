@@ -1,0 +1,50 @@
+### Transaction-service requests (IntelliJ HTTP Client)
+### Run requests 1 and 2 in account-service/http/accounts.http first: they save
+### {{senderAccount}} and {{receiverAccount}}.
+### Needs: MySQL, Kafka, account-service, fraud-service, transaction-service, api-gateway.
+
+@host = http://localhost:8080
+
+### 1. Transfer (creates a transaction; large amounts may require an OTP / be flagged by fraud-service)
+POST {{host}}/api/v1/transactions
+Content-Type: application/json
+
+{
+  "senderAccountNumber": "{{senderAccount}}",
+  "receiverAccountNumber": "{{receiverAccount}}",
+  "amount": 10.00,
+  "description": "Test transfer"
+}
+
+> {%
+    client.global.set("transactionId", response.body.transactionId || response.body.id);
+%}
+
+### 2. Get a transaction
+GET {{host}}/api/v1/transactions/{{transactionId}}
+
+### 3. Transaction history for an account
+GET {{host}}/api/v1/transactions/account/{{senderAccount}}
+
+### 4. Verify OTP (the OTP is produced by the flow, check the service logs / notification)
+POST {{host}}/api/v1/transactions/{{transactionId}}/verify-otp?otp=123456
+
+### 5. Validation errors (expects 400)
+POST {{host}}/api/v1/transactions
+Content-Type: application/json
+
+{
+  "senderAccountNumber": "",
+  "receiverAccountNumber": "{{receiverAccount}}",
+  "amount": -1
+}
+
+### 6. Insufficient funds
+POST {{host}}/api/v1/transactions
+Content-Type: application/json
+
+{
+  "senderAccountNumber": "{{senderAccount}}",
+  "receiverAccountNumber": "{{receiverAccount}}",
+  "amount": 1000000
+}

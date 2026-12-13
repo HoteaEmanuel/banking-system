@@ -12,10 +12,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.List;
-import java.util.UUID;
 
 @Repository
-public interface TransactionRepository extends JpaRepository<Transaction, UUID> {
+public interface TransactionRepository extends JpaRepository<Transaction, String> {
     List<Transaction> findAllBySenderAccountNumber(String accountNumber);
 
     List<Transaction> findAllBySenderAccountNumberOrderByCreatedAtDesc(String accountNumber);

@@ -4,7 +4,10 @@ import com.example.transaction_service.client.AccountServiceClient;
 import com.example.transaction_service.dto.TransactionResponse;
 import com.example.transaction_service.dto.TransferRequestDTO;
 import com.example.transaction_service.entity.Transaction;
+import com.example.transaction_service.exception.TransactionNotFoundException;
+import com.example.transaction_service.exception.InvalidTransactionStateException;
 import com.example.transaction_service.entity.TransactionStatus;
+import com.example.transaction_service.entity.TransactionType;
 import com.example.transaction_service.event.TransactionCompletedEvent;
 import com.example.transaction_service.event.TransactionInitiatedEvent;
 import com.example.transaction_service.repository.TransactionRepository;
@@ -49,29 +52,42 @@ public class TransactionService {
 
         accountServiceClient.deductBalance(requestDTO.getSenderAccountNumber(), requestDTO.getAmount());
 
-        Transaction transaction = new Transaction();
-        transaction.setSenderAccountNumber(requestDTO.getSenderAccountNumber());
-        transaction.setReceiverAccountNumber(requestDTO.getReceiverAccountNumber());
-        transaction.setAmount(requestDTO.getAmount());
-        transaction.setDescription(requestDTO.getDescription());
-        transaction.setStatus(TransactionStatus.PROCESSING);
-        transaction.setReferenceNumber(UUID.randomUUID().toString());
+        Transaction transaction;
+        // The balance was already deducted in another service; a local DB rollback cannot undo that,
+        // so if anything below fails the sender must be refunded explicitly.
+        try {
+            transaction = new Transaction();
+            transaction.setSenderAccountNumber(requestDTO.getSenderAccountNumber());
+            transaction.setReceiverAccountNumber(requestDTO.getReceiverAccountNumber());
+            transaction.setAmount(requestDTO.getAmount());
+            transaction.setDescription(requestDTO.getDescription());
+            transaction.setType(TransactionType.TRANSFER);
+            transaction.setStatus(TransactionStatus.PROCESSING);
+            transaction.setReferenceNumber(UUID.randomUUID().toString());
 
-        transactionRepository.save(transaction);
-        log.info("Transaction saved as PROCESSING: {}", transaction.getId());
+            transactionRepository.save(transaction);
+            log.info("Transaction saved as PROCESSING: {}", transaction.getId());
 
-        // SAGA STEP 2: PUBLISH TO FRAUD SERVICE TO CHECK
-        TransactionInitiatedEvent transactionEventInitiated = new TransactionInitiatedEvent();
-        transactionEventInitiated.setTransactionId(transaction.getId());
-        transactionEventInitiated.setSenderAccountNumber(transaction.getSenderAccountNumber());
-        transactionEventInitiated.setReceiverAccountNumber(transaction.getReceiverAccountNumber());
-        transactionEventInitiated.setAmount(transaction.getAmount());
-        transactionEventInitiated.setDescription(transaction.getDescription());
+            // SAGA STEP 2: PUBLISH TO FRAUD SERVICE TO CHECK
+            TransactionInitiatedEvent transactionEventInitiated = new TransactionInitiatedEvent();
+            transactionEventInitiated.setTransactionId(transaction.getId());
+            transactionEventInitiated.setSenderAccountNumber(transaction.getSenderAccountNumber());
+            transactionEventInitiated.setReceiverAccountNumber(transaction.getReceiverAccountNumber());
+            transactionEventInitiated.setAmount(transaction.getAmount());
+            transactionEventInitiated.setDescription(transaction.getDescription());
 
 
-        kafkaTemplate.send(TRANSACTION_INITIATED_TOPIC, transaction.getId(), transactionEventInitiated);
+            kafkaTemplate.send(TRANSACTION_INITIATED_TOPIC, transaction.getId(), transactionEventInitiated);
 
-        log.info("SAGA STEP 2 - TransactionEventInitiated published: {}", transaction.getId());
+            log.info("SAGA STEP 2 - TransactionEventInitiated published: {}", transaction.getId());
+        } catch (RuntimeException e) {
+            log.error("Transfer {} -> {} failed after deducting the sender, refunding {}: {}",
+                    requestDTO.getSenderAccountNumber(), requestDTO.getReceiverAccountNumber(),
+                    requestDTO.getAmount(), e.getMessage());
+            accountServiceClient.refundBalance(requestDTO.getSenderAccountNumber(), requestDTO.getAmount());
+            throw e;
+        }
+
         return mapToResponse(transaction);
     }
 
@@ -95,8 +111,8 @@ public class TransactionService {
 
     @Transactional(readOnly = true)
     public TransactionResponse getTransaction(String transactionId) {
-        return mapToResponse(transactionRepository.findById(UUID.fromString(transactionId))
-                .orElseThrow(() -> new RuntimeException("Transaction not found")));
+        return mapToResponse(transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new TransactionNotFoundException(transactionId)));
     }
 
     @Transactional(readOnly = true)
@@ -107,12 +123,12 @@ public class TransactionService {
 
     @Transactional
     public TransactionResponse verifyOTP(String transactionId, String otp) {
-        Transaction transaction = transactionRepository.findById(UUID.fromString(transactionId))
-                .orElseThrow(() -> new RuntimeException("Transaction not found"));
+        Transaction transaction = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new TransactionNotFoundException(transactionId));
 
         if (transaction.getStatus() != TransactionStatus.PENDING_VERIFICATION) {
             log.error("Transaction {} does not need verification", transactionId);
-            throw new RuntimeException("Transaction verification is not required");
+            throw new InvalidTransactionStateException("Transaction verification is not required");
         }
 
         String otpKey = "verification:otp" + transactionId;
@@ -146,8 +162,8 @@ public class TransactionService {
     }
 
     private Transaction findTransaction(String transactionId) {
-        return transactionRepository.findById(UUID.fromString(transactionId))
-                .orElseThrow(() -> new RuntimeException("Transaction not found"));
+        return transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new TransactionNotFoundException(transactionId));
     }
 
     private void blockAccountAndCompensate(Transaction transaction, String reason) {
@@ -211,6 +227,9 @@ public class TransactionService {
     private void compensateTransaction(Transaction transaction, String reason) {
         log.warn("SAGA COMPENSATION - refunding: {} amount: {}", transaction.getSenderAccountNumber(),
                 transaction.getAmount());
+
+        transaction.setFailureReason(reason);
+        transactionRepository.save(transaction);
 
         accountServiceClient.refundBalance(transaction.getSenderAccountNumber(), transaction.getAmount());
 
