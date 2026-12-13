@@ -135,6 +135,27 @@ public class NotificationEventConsumer {
         }
     }
 
+    @KafkaListener(topics = "payment.refunded")
+    public void consumePaymentRefundedEvent(@Payload Map<String, Object> payload) {
+        try {
+            String paymentId = payload.get("paymentId").toString();
+            String referenceNumber = payload.get("referenceNumber").toString();
+            String accountNumber = payload.get("accountNumber").toString();
+            String amount = payload.get("amount").toString();
+            String currency = payload.get("currency").toString().toUpperCase();
+            String reason = payload.get("reason").toString();
+            log.info("Payment refunded - paymentId: {}", paymentId);
+
+            sendAlert("PAYMENT REFUNDED",
+                    String.format("Your payment of %s %s for account %s was refunded to your card. Reason: %s. "
+                                    + "Reference: %s. It can take a few days to appear on your statement.",
+                            amount, currency, accountNumber, reason, referenceNumber),
+                    accountNumber);
+        } catch (Exception e) {
+            log.error("Error sending payment refunded notification: {} ", e.getMessage());
+        }
+    }
+
     private void sendAlert(String subject, String message, String accountNumber) {
         log.info("------------------------------------------------------------");
         log.info("Account: {}", accountNumber);

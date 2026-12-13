@@ -16,6 +16,7 @@ import com.stripe.model.StripeObject;
 import com.stripe.net.RequestOptions;
 import com.stripe.net.Webhook;
 import com.stripe.param.PaymentIntentCreateParams;
+import com.stripe.param.RefundCreateParams;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,6 +35,7 @@ import java.util.Map;
 public class PaymentService {
     private static final String PAYMENT_COMPLETED_TOPIC = "payment.completed";
     private static final String PAYMENT_FAILED_TOPIC = "payment.failed";
+    private static final String PAYMENT_REFUNDED_TOPIC = "payment.refunded";
     private static final String CURRENCY = "eur";
     private static final String REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private final PaymentRepository paymentRepository;
@@ -239,5 +241,63 @@ public class PaymentService {
         kafkaTemplate.send(PAYMENT_FAILED_TOPIC, payment.getId(), event);
         log.warn("Payment {} ({}) failed: {} - payment.failed published", payment.getId(),
                 payment.getReferenceNumber(), failureReason);
+    }
+
+    /**
+     * Refunds a COMPLETED payment in Stripe because the money could not be credited to the account.
+     * Safe to call more than once: a payment that is already REFUNDED is skipped, and Stripe gets an
+     * idempotency key per payment so a retry after a failure can never refund twice.
+     *
+     * @throws RuntimeException on a temporary Stripe error, so the Kafka message is retried
+     */
+    @Transactional
+    public void refundPayment(String paymentId, String reason) {
+        Payment payment = paymentRepository.findById(paymentId).orElse(null);
+        if (payment == null) {
+            log.warn("Cannot refund unknown payment {}", paymentId);
+            return;
+        }
+        if (payment.getPaymentStatus() == PaymentStatus.REFUNDED) {
+            log.info("Payment {} already refunded - ignoring duplicate event", paymentId);
+            return;
+        }
+        if (payment.getPaymentStatus() != PaymentStatus.COMPLETED) {
+            log.warn("Payment {} is {} - only COMPLETED payments can be refunded", paymentId,
+                    payment.getPaymentStatus());
+            return;
+        }
+
+        try {
+            RefundCreateParams params = RefundCreateParams.builder()
+                    .setPaymentIntent(payment.getStripePaymentIntentId())
+                    .putMetadata("paymentId", payment.getId())
+                    .putMetadata("reason", reason)
+                    .build();
+            RequestOptions options = RequestOptions.builder()
+                    .setIdempotencyKey("refund-" + payment.getId())
+                    .build();
+            stripeClient.v1().refunds().create(params, options);
+        } catch (StripeException e) {
+            if (!"charge_already_refunded".equals(e.getCode())) {
+                log.error("Stripe refund failed for payment {}: {}", paymentId, e.getMessage());
+                throw new RuntimeException("Could not refund payment " + paymentId, e);
+            }
+            log.info("Stripe reports payment {} was already refunded", paymentId);
+        }
+
+        payment.setPaymentStatus(PaymentStatus.REFUNDED);
+        payment.setFailureReason(reason);
+        paymentRepository.save(payment);
+
+        Map<String, Object> event = new HashMap<>();
+        event.put("paymentId", payment.getId());
+        event.put("referenceNumber", payment.getReferenceNumber());
+        event.put("accountNumber", payment.getAccountNumber());
+        event.put("amount", payment.getAmount());
+        event.put("currency", payment.getCurrency());
+        event.put("reason", reason);
+        kafkaTemplate.send(PAYMENT_REFUNDED_TOPIC, payment.getId(), event);
+        log.info("Payment {} ({}) refunded in Stripe - payment.refunded published", payment.getId(),
+                payment.getReferenceNumber());
     }
 }
