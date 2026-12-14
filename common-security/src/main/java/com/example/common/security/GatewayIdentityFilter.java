@@ -1,4 +1,4 @@
-package com.example.account_service.security;
+package com.example.common.security;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

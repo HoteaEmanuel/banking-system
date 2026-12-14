@@ -2,7 +2,7 @@ package com.example.account_service.controller;
 
 import com.example.account_service.dto.AccountResponseDTO;
 import com.example.account_service.dto.CreateAccountRequestDTO;
-import com.example.account_service.security.Caller;
+import com.example.common.security.Caller;
 import com.example.account_service.service.AccountService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

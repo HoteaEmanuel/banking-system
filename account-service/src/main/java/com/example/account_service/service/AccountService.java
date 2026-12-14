@@ -1,6 +1,6 @@
 package com.example.account_service.service;
 
-import com.example.account_service.security.Caller;
+import com.example.common.security.Caller;
 
 import com.example.account_service.dto.AccountResponseDTO;
 import com.example.account_service.dto.CreateAccountRequestDTO;

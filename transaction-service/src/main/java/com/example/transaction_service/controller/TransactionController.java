@@ -1,5 +1,6 @@
 package com.example.transaction_service.controller;
 
+import com.example.common.security.Caller;
 import com.example.transaction_service.dto.TransactionResponse;
 import com.example.transaction_service.dto.TransferRequestDTO;
 import com.example.transaction_service.service.TransactionService;
@@ -21,26 +22,27 @@ public class TransactionController {
 
 
     @PostMapping
-    public ResponseEntity<TransactionResponse> transfer(@Valid @RequestBody TransferRequestDTO requestDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(this.transactionService.transfer(requestDTO));
+    public ResponseEntity<TransactionResponse> transfer(Caller caller, @Valid @RequestBody TransferRequestDTO requestDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(this.transactionService.transfer(caller, requestDTO));
     }
 
     @GetMapping("/{transactionId}")
-    public ResponseEntity<TransactionResponse> getTransaction(@PathVariable String transactionId) {
-        return ResponseEntity.ok(this.transactionService.getTransaction(transactionId));
+    public ResponseEntity<TransactionResponse> getTransaction(Caller caller, @PathVariable String transactionId) {
+        return ResponseEntity.ok(this.transactionService.getTransaction(caller, transactionId));
     }
 
     @GetMapping("/account/{accountNumber}")
     public ResponseEntity<List<TransactionResponse>> getTransactionHistory(
+            Caller caller,
             @PathVariable String accountNumber
     ) {
-        return ResponseEntity.ok(this.transactionService.getTransactionHistory(accountNumber));
+        return ResponseEntity.ok(this.transactionService.getTransactionHistory(caller, accountNumber));
     }
 
     @PostMapping("/{transactionId}/verify-otp")
-    public ResponseEntity<TransactionResponse> verifyOTP(@PathVariable String transactionId, @RequestParam String otp) {
+    public ResponseEntity<TransactionResponse> verifyOTP(Caller caller, @PathVariable String transactionId, @RequestParam String otp) {
         log.info("OTP verification request - transactionId: {}", transactionId);
-        return ResponseEntity.ok(this.transactionService.verifyOTP(transactionId, otp));
+        return ResponseEntity.ok(this.transactionService.verifyOTP(caller, transactionId, otp));
     }
 
 

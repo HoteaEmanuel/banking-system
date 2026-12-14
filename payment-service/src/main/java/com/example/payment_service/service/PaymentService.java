@@ -1,5 +1,7 @@
 package com.example.payment_service.service;
 
+import com.example.common.security.Caller;
+import com.example.payment_service.config.AccountOwnershipClient;
 import com.example.payment_service.dto.PaymentOrderResponse;
 import com.example.payment_service.dto.PaymentRequestDTO;
 import com.example.payment_service.entity.Payment;
@@ -39,6 +41,7 @@ public class PaymentService {
     private static final String CURRENCY = "eur";
     private static final String REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private final PaymentRepository paymentRepository;
+    private final AccountOwnershipClient accountOwnershipClient;
     private final StripeClient stripeClient;
     private final SecureRandom secureRandom = new SecureRandom();
     private final KafkaTemplate<String, Object> kafkaTemplate;
@@ -49,13 +52,17 @@ public class PaymentService {
     /**
      * Creates a Payment (CREATED), a Stripe PaymentIntent and returns its client secret.
      */
-    public PaymentOrderResponse createPaymentOrder(PaymentRequestDTO requestDTO) {
+    public PaymentOrderResponse createPaymentOrder(Caller caller, PaymentRequestDTO requestDTO) {
         log.info("Create payment order for account: {} amount {}", requestDTO.getAccountNumber(),
                 requestDTO.getAmount());
+
+        // Only the owner may top up an account (404 otherwise). Checked before anything is created or charged.
+        accountOwnershipClient.requireOwnedBy(requestDTO.getAccountNumber(), caller.userId());
 
         long amountInCents = toMinorUnits(requestDTO.getAmount());
 
         Payment payment = new Payment();
+        payment.setUserId(caller.userId());
         payment.setAccountNumber(requestDTO.getAccountNumber());
         payment.setAmount(requestDTO.getAmount());
         payment.setCurrency(CURRENCY);

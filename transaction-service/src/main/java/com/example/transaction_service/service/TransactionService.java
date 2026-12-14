@@ -1,5 +1,6 @@
 package com.example.transaction_service.service;
 
+import com.example.common.security.Caller;
 import com.example.transaction_service.client.AccountServiceClient;
 import com.example.transaction_service.dto.TransactionResponse;
 import com.example.transaction_service.dto.TransferRequestDTO;
@@ -45,10 +46,13 @@ public class TransactionService {
      * @return
      */
     @Transactional
-    public TransactionResponse transfer(TransferRequestDTO requestDTO) {
+    public TransactionResponse transfer(Caller caller, TransferRequestDTO requestDTO) {
         log.info("TRANSFER : {} -> {} amount: {}", requestDTO.getSenderAccountNumber(),
                 requestDTO.getReceiverAccountNumber(), requestDTO.getAmount());
 
+
+        // The sender account must be the caller's own (404 from account-service otherwise). Nothing has moved yet.
+        accountServiceClient.checkOwnedBy(requestDTO.getSenderAccountNumber(), caller.userId());
 
         accountServiceClient.deductBalance(requestDTO.getSenderAccountNumber(), requestDTO.getAmount());
 
@@ -57,6 +61,7 @@ public class TransactionService {
         // so if anything below fails the sender must be refunded explicitly.
         try {
             transaction = new Transaction();
+            transaction.setUserId(caller.userId());
             transaction.setSenderAccountNumber(requestDTO.getSenderAccountNumber());
             transaction.setReceiverAccountNumber(requestDTO.getReceiverAccountNumber());
             transaction.setAmount(requestDTO.getAmount());
@@ -110,21 +115,32 @@ public class TransactionService {
 
 
     @Transactional(readOnly = true)
-    public TransactionResponse getTransaction(String transactionId) {
-        return mapToResponse(transactionRepository.findById(transactionId)
-                .orElseThrow(() -> new TransactionNotFoundException(transactionId)));
+    public TransactionResponse getTransaction(Caller caller, String transactionId) {
+        Transaction transaction = findTransaction(transactionId);
+        // Somebody else's transaction looks like a missing one. Admins can read any.
+        if (!caller.admin() && !caller.userId().equals(transaction.getUserId())) {
+            throw new TransactionNotFoundException(transactionId);
+        }
+        return mapToResponse(transaction);
     }
 
     @Transactional(readOnly = true)
-    public List<TransactionResponse> getTransactionHistory(String accountNumber) {
+    public List<TransactionResponse> getTransactionHistory(Caller caller, String accountNumber) {
+        if (!caller.admin()) {
+            accountServiceClient.checkOwnedBy(accountNumber, caller.userId());
+        }
         return transactionRepository.findAllBySenderAccountNumberOrderByCreatedAtDesc(accountNumber).stream()
                 .map(this::mapToResponse).toList();
     }
 
     @Transactional
-    public TransactionResponse verifyOTP(String transactionId, String otp) {
-        Transaction transaction = transactionRepository.findById(transactionId)
-                .orElseThrow(() -> new TransactionNotFoundException(transactionId));
+    public TransactionResponse verifyOTP(Caller caller, String transactionId, String otp) {
+        Transaction transaction = findTransaction(transactionId);
+
+        // Only the user who started the transfer may confirm it (admins cannot: the OTP is the owner's approval)
+        if (!caller.userId().equals(transaction.getUserId())) {
+            throw new TransactionNotFoundException(transactionId);
+        }
 
         if (transaction.getStatus() != TransactionStatus.PENDING_VERIFICATION) {
             log.error("Transaction {} does not need verification", transactionId);

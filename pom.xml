@@ -16,6 +16,7 @@
 	<name>banking-system</name>
 
 	<modules>
+		<module>common-security</module>
 		<module>api-gateway</module>
 		<module>auth-service</module>
 		<module>account-service</module>

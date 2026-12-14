@@ -28,6 +28,9 @@ public class Payment {
     @Column(unique = true)
     private String referenceNumber;
 
+    /** The user who started the payment (auth-service user id). Null on rows from before ownership existed. */
+    private String userId;
+
     @Column(nullable = false)
     private String accountNumber;
 

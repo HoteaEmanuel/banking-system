@@ -18,6 +18,9 @@ public class Transaction {
     @GeneratedValue(strategy = GenerationType.UUID)
     private String id;
 
+    /** The user who started the transfer (auth-service user id). Null on rows from before ownership existed: only admins see those. */
+    private String userId;
+
     @Column(nullable = false)
     private String senderAccountNumber;
     @Column(nullable = false)

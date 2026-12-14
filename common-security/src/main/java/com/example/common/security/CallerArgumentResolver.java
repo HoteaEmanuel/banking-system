@@ -1,4 +1,4 @@
-package com.example.account_service.security;
+package com.example.common.security;
 
 import org.springframework.core.MethodParameter;
 import org.springframework.security.core.Authentication;

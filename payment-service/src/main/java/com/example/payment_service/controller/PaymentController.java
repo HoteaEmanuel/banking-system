@@ -1,5 +1,6 @@
 package com.example.payment_service.controller;
 
+import com.example.common.security.Caller;
 import com.example.payment_service.dto.PaymentOrderResponse;
 import com.example.payment_service.dto.PaymentRequestDTO;
 import com.example.payment_service.service.PaymentService;
@@ -27,8 +28,8 @@ public class PaymentController {
     @Operation(summary = "Create a payment order",
             description = "Creates a Payment and a Stripe PaymentIntent; returns the clientSecret used to confirm the payment (Stripe.js or Stripe CLI).")
     @PostMapping("/create-order")
-    public ResponseEntity<PaymentOrderResponse> createPayment(@Valid @RequestBody PaymentRequestDTO requestDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(this.paymentService.createPaymentOrder(requestDTO));
+    public ResponseEntity<PaymentOrderResponse> createPayment(Caller caller, @Valid @RequestBody PaymentRequestDTO requestDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(this.paymentService.createPaymentOrder(caller, requestDTO));
     }
 
     /**
