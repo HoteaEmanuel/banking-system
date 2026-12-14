@@ -1,0 +1,50 @@
+name: frontend
+on:
+  pull_request:
+    paths: ['frontend/**', '.github/workflows/frontend.yml']
+  push:
+    branches: [main]
+    paths: ['frontend/**']
+
+defaults:
+  run:
+    working-directory: frontend
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      # postinstall runs orval, so the generated clients/zod come from the committed openapi/*.json
+      - run: npm ci
+      - run: npm run typecheck
+      # Contract test: the generated zod schemas must still carry the Bean Validation rules
+      - run: npm test
+      - run: npm run build
+
+  # Fails the PR when the API contract changes in a way existing clients would break on
+  # (removed field/endpoint, new required request field, changed type...). Additive changes pass.
+  api-breaking-changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Install oasdiff
+        run: curl -fsSL https://raw.githubusercontent.com/oasdiff/oasdiff/main/install.sh | sh
+        working-directory: .
+      - name: Compare each spec with the base branch
+        working-directory: .
+        run: |
+          status=0
+          for spec in frontend/openapi/*.json; do
+            if git cat-file -e "origin/${{ github.base_ref }}:$spec" 2>/dev/null; then
+              git show "origin/${{ github.base_ref }}:$spec" > /tmp/base.json
+              echo "::group::$spec"
+              oasdiff breaking /tmp/base.json "$spec" --fail-on ERR || status=1
+              echo "::endgroup::"
+            fi
+          done
+          exit $status
