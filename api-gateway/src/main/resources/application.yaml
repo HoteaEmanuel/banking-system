@@ -20,6 +20,17 @@ spring:
               predicates:
                 - Path=/api/v1/payments/webhook
 
+            # Auth service (register, login, logout, me, admin). Unauthenticated callers are limited per IP, so keep it tight.
+            - id: auth-service
+              uri: http://localhost:8087
+              predicates:
+                - Path=/api/v1/auth/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 5
+                    redis-rate-limiter.burstCapacity: 10
+
             # Account service
             - id: account-service
               uri: http://localhost:8081
@@ -52,3 +63,12 @@ spring:
                   args:
                     redis-rate-limiter.replenishRate: 10
                     redis-rate-limiter.burstCapacity: 20
+
+# Session settings, must match auth-service. Every /api request needs a valid session cookie except
+# POST /api/v1/auth/register, POST /api/v1/auth/login and the Stripe webhook (see SessionAuthFilter).
+auth:
+  session:
+    idle-timeout: 15m
+  cookie:
+    name: SESSION
+  allowed-origins: http://localhost:8080,http://localhost:3000,http://localhost:5173

@@ -1,6 +1,7 @@
 ### Account-service requests (IntelliJ HTTP Client / VS Code REST Client)
 ### "host" is defined below, so no environment needs to be selected (requests go through the gateway).
-### Needs: MySQL, Kafka, account-service (:8081) and api-gateway (:8080) running.
+### Needs: MySQL, Redis, Kafka, auth-service (:8087), account-service (:8081) and api-gateway (:8080) running.
+### Every request needs a session: run the login in auth-service/http/auth.http first (same cookie jar in IntelliJ if run in one session).
 
 @host = http://localhost:8080
 

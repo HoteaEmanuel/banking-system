@@ -20,10 +20,10 @@ LOG_DIR="$RUN_DIR/logs"
 HEAP="${HEAP:-256m}"
 
 # Start order matters a little: the gateway last, so its routes have somewhere to go.
-ALL_SERVICES=(account-service transaction-service fraud-service notification-service payment-service api-gateway)
+ALL_SERVICES=(auth-service account-service transaction-service fraud-service notification-service payment-service api-gateway)
 declare -A PORTS=(
   [api-gateway]=8080 [account-service]=8081 [transaction-service]=8082
-  [notification-service]=8083 [fraud-service]=8084 [payment-service]=8085
+  [notification-service]=8083 [fraud-service]=8084 [payment-service]=8085 [auth-service]=8087
 )
 
 # -Xmx caps the heap; the other flags keep the non-heap part small too.

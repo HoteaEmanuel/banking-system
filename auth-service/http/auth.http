@@ -1,0 +1,87 @@
+### Auth-service requests (IntelliJ HTTP Client / VS Code REST Client)
+### Everything goes through the gateway. Needs: MySQL, Redis, auth-service (:8087) and api-gateway (:8080) running.
+###
+### The session is an HttpOnly cookie named SESSION, set by login. IntelliJ keeps cookies between requests of the
+### same file/run, so after "2. Login" the later requests are authenticated automatically.
+### The cookie is Secure. If your client refuses to send it over http://localhost, start the auth-service with
+### AUTH_COOKIE_SECURE=false (local testing only).
+###
+### Admin requests need an admin session. Create the first admin by starting the auth-service with:
+###   AUTH_ADMIN_EMAIL=admin@example.com AUTH_ADMIN_PASSWORD=<10+ chars> scripts/dev.sh start auth-service
+### then run "7. Login as admin" (put the same values below).
+
+@host = http://localhost:8080
+@customerEmail = customer@example.com
+@customerPassword = Customer-Pass-1
+@adminEmail = admin@example.com
+@adminPassword = Admin-Test-Pass-1
+
+### 1. Register a customer (password 10-72 chars). Always creates role CUSTOMER. 409 if the email is taken.
+### The script saves the new user's id as {{userId}} (used by the admin requests below).
+POST {{host}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{customerEmail}}",
+  "password": "{{customerPassword}}",
+  "fullName": "Test Customer"
+}
+
+> {%
+    if (response.status === 201) { client.global.set("userId", response.body.id); }
+%}
+
+### 2. Login. Sets the SESSION cookie (new session id every time). 401 = wrong email or password
+### (same answer for both), 403 = account blocked, 429 = 5 failed attempts for this email, locked for 15 min.
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{customerEmail}}",
+  "password": "{{customerPassword}}"
+}
+
+> {%
+    if (response.status === 200) { client.global.set("userId", response.body.id); }
+%}
+
+### 3. Who am I (needs the session cookie). 401 if there is no valid session.
+GET {{host}}/api/v1/auth/me
+
+### 4. Logout: deletes the session in Redis and clears the cookie. Afterwards "3. Who am I" returns 401.
+POST {{host}}/api/v1/auth/logout
+
+### 5. Any other API call is rejected without a session (401) ...
+GET {{host}}/api/v1/accounts/123456789012/balance
+
+### 6. ... and these are refused for everyone, also admins: internal endpoints are not reachable through the gateway (404).
+PUT {{host}}/api/v1/accounts/123456789012/credit?amount=10
+
+### 7. Login as admin
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+### 8. [admin] Block a user: all their sessions are deleted, their next request is 401, login returns 403.
+PATCH {{host}}/api/v1/auth/admin/users/{{userId}}/block
+
+### 9. [admin] Unblock a user (they log in again).
+PATCH {{host}}/api/v1/auth/admin/users/{{userId}}/unblock
+
+### 10. [admin] Change a user's role (CUSTOMER | ADMIN). Their existing sessions are deleted so they log in again with the new role.
+PATCH {{host}}/api/v1/auth/admin/users/{{userId}}/role
+Content-Type: application/json
+
+{
+  "role": "CUSTOMER"
+}
+
+### 11. [admin] List ALL accounts (403 for customers; was open to everyone before auth)
+GET {{host}}/api/v1/accounts
+
+### 12. [admin] Block an account (403 for customers)
+PATCH {{host}}/api/v1/accounts/123456789012/block

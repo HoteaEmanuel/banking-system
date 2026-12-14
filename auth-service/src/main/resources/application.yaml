@@ -1,0 +1,41 @@
+server:
+  port: 8087
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+spring:
+  application:
+    name: auth-service
+  datasource:
+    url: jdbc:mysql://localhost:3307/auth_db?createDatabaseIfNotExist=true
+    username: root
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+  data:
+    redis:
+      host: localhost
+      port: 6380
+
+# Sessions live in Redis. The api-gateway reads the same keys, so session.* must match its auth.session.* settings.
+auth:
+  session:
+    idle-timeout: 15m        # sliding: refreshed by the gateway on every request
+    absolute-lifetime: 8h    # hard cap, a session never lives longer than this
+  cookie:
+    name: SESSION
+    secure: ${AUTH_COOKIE_SECURE:true}   # set AUTH_COOKIE_SECURE=false only for plain-http clients that refuse Secure cookies on localhost
+  login:
+    max-failures: 5
+    lockout: 15m
+  # First admin, created at startup when both are set (and the email is not registered yet).
+  bootstrap-admin:
+    email: ${AUTH_ADMIN_EMAIL:}
+    password: ${AUTH_ADMIN_PASSWORD:}

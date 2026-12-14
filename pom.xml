@@ -17,6 +17,7 @@
 
 	<modules>
 		<module>api-gateway</module>
+		<module>auth-service</module>
 		<module>account-service</module>
 		<module>transaction-service</module>
 		<module>fraud-service</module>
