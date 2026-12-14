@@ -39,3 +39,11 @@ auth:
   bootstrap-admin:
     email: ${AUTH_ADMIN_EMAIL:}
     password: ${AUTH_ADMIN_PASSWORD:}
+
+# OpenAPI spec for the frontend code generator. Not routed by the gateway, so only reachable inside the network.
+springdoc:
+  default-produces-media-type: application/json   # else the spec says */* and generators skip the response schema
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: false

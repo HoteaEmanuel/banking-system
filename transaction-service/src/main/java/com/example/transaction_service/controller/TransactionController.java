@@ -3,6 +3,7 @@ package com.example.transaction_service.controller;
 import com.example.common.security.Caller;
 import com.example.transaction_service.dto.TransactionResponse;
 import com.example.transaction_service.dto.TransferRequestDTO;
+import com.example.transaction_service.dto.VerifyOtpRequest;
 import com.example.transaction_service.service.TransactionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -40,9 +41,10 @@ public class TransactionController {
     }
 
     @PostMapping("/{transactionId}/verify-otp")
-    public ResponseEntity<TransactionResponse> verifyOTP(Caller caller, @PathVariable String transactionId, @RequestParam String otp) {
+    public ResponseEntity<TransactionResponse> verifyOTP(Caller caller, @PathVariable String transactionId,
+                                                         @Valid @RequestBody VerifyOtpRequest request) {
         log.info("OTP verification request - transactionId: {}", transactionId);
-        return ResponseEntity.ok(this.transactionService.verifyOTP(caller, transactionId, otp));
+        return ResponseEntity.ok(this.transactionService.verifyOTP(caller, transactionId, request.otp()));
     }
 
 

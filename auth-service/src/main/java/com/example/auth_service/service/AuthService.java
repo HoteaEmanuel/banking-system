@@ -9,6 +9,8 @@ import com.example.auth_service.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -83,6 +85,10 @@ public class AuthService {
         User u = currentUser(sessionId);
         if (u.getRole() != Role.ADMIN || u.getStatus() != UserStatus.ACTIVE) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Admin only");
         return u;
+    }
+
+    public Page<User> listUsers(Pageable pageable) {
+        return users.findAll(pageable);
     }
 
     public User block(String userId) {

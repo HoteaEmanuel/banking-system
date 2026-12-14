@@ -5,6 +5,11 @@ import com.example.auth_service.dto.*;
 import com.example.auth_service.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -49,6 +54,13 @@ public class AuthController {
     }
 
     // Admin endpoints check the session themselves as well, they do not rely only on the gateway having filtered the call.
+
+    @GetMapping("/admin/users")
+    public PagedModel<UserResponse> listUsers(@CookieValue(name = SESSION_COOKIE, required = false) String sessionId,
+                                              @PageableDefault(size = 20, sort = "email", direction = Sort.Direction.ASC) @ParameterObject Pageable pageable) {
+        authService.requireAdmin(sessionId);
+        return new PagedModel<>(authService.listUsers(pageable).map(UserResponse::of));
+    }
 
     @PatchMapping("/admin/users/{userId}/block")
     public UserResponse block(@CookieValue(name = SESSION_COOKIE, required = false) String sessionId, @PathVariable String userId) {

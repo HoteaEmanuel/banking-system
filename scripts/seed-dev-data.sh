@@ -6,6 +6,9 @@
 #   GATEWAY=http://localhost:8080 scripts/seed-dev-data.sh
 #
 # Needs: infrastructure + auth-service, account-service and api-gateway running (scripts/dev.sh start).
+# For the admin screens you also need an admin: start auth-service with a bootstrap admin, e.g.
+#   AUTH_ADMIN_EMAIL=admin@example.com AUTH_ADMIN_PASSWORD=Dev-Password-1 scripts/dev.sh restart auth-service
+# (it is created at startup if that email is not registered yet; log in with those credentials).
 # All seeded users share the password below. DEVELOPMENT ONLY: never run this against a real environment.
 set -euo pipefail
 
@@ -54,5 +57,41 @@ for entry in "${USERS[@]}"; do
     echo "  account $type $deposit -> $number"
   done
 done
+
+# ---- Transactions -------------------------------------------------------------------------------
+# Goes through the real transfer flow, so the fraud rules decide the outcome (balances move, notifications fire).
+# Rules in fraud-service: max 3 transfers/minute per account, amount over 80% of the balance (and >= 100) needs an OTP.
+# A transfer whose description the sender already used is skipped, so re-running does not pile up transfers.
+
+login() { curl -s --max-time 20 -o /dev/null -c "$JAR_DIR/$1.jar" -H 'Content-Type: application/json' -X POST "$GATEWAY/api/v1/auth/login" -d "{\"email\":\"$1\",\"password\":\"$PASSWORD\"}"; }
+# account number of a user's richest active account of the given type
+acct() { curl -s --max-time 20 -b "$JAR_DIR/$1.jar" "$GATEWAY/api/v1/accounts/mine?size=50" | jq -r --arg t "$2" '[.content[] | select(.accountType==$t and .accountStatus=="ACTIVE")] | sort_by(-.balance)[0].accountNumber'; }
+# Has this sender already sent a transfer with this description? Fails (non-zero) unless the response is a JSON array,
+# so a down transaction-service is not mistaken for "no history".
+already_sent() { curl -sf --max-time 20 -b "$JAR_DIR/$1.jar" "$GATEWAY/api/v1/transactions/account/$2" | jq -e --arg a "$2" --arg d "$3" 'if type=="array" then any(.[]; .senderAccountNumber==$a and .description==$d) else empty end' >/dev/null; r=${PIPESTATUS[1]}; return $r; }
+
+# sender email | sender type | receiver email | receiver type | amount | description
+TRANSFERS=(
+  "alice@example.com|CURRENT|bob@example.com|SAVING|25.00|Rent share"
+  "alice@example.com|CURRENT|carol@example.com|CURRENT|12.50|Coffee"
+  "bob@example.com|SAVING|alice@example.com|CURRENT|60.00|Concert tickets"
+  "carol@example.com|CURRENT|alice@example.com|CURRENT|120.00|Groceries"
+  "bob@example.com|SAVING|carol@example.com|CURRENT|45.00|Birthday gift"
+  "alice@example.com|SAVING|carol@example.com|CURRENT|950.00|Laptop"
+)
+
+for e in alice bob carol; do login "$e@example.com"; done
+for t in "${TRANSFERS[@]}"; do
+  IFS='|' read -r se st re rt amount desc <<<"$t"
+  from=$(acct "$se" "$st"); to=$(acct "$re" "$rt")
+  [[ -n "$from" && "$from" != null && -n "$to" && "$to" != null ]] || { echo "transfer '$desc': account not found" >&2; continue; }
+  if already_sent "$se" "$from" "$desc"; then echo "transfer '$desc': already sent, skipping"; continue
+  else rc=$?; [[ $rc -eq 1 ]] || { echo "transactions: cannot read history for $from (is transaction-service up?)" >&2; exit 1; }; fi
+  resp=$(curl -s --max-time 30 -b "$JAR_DIR/$se.jar" -H 'Content-Type: application/json' -w ' [%{http_code}]' -X POST "$GATEWAY/api/v1/transactions" \
+    -d "{\"senderAccountNumber\":\"$from\",\"receiverAccountNumber\":\"$to\",\"amount\":$amount,\"description\":\"$desc\"}")
+  [[ "$resp" == *"[201]" || "$resp" == *"[200]" ]] && echo "transfer '$desc' $amount: sent" || echo "transfer '$desc' failed: $resp" >&2
+  sleep 1
+done
+echo "(transfers settle asynchronously through Kafka; the 950.00 Laptop transfer should end up PENDING_VERIFICATION)"
 
 echo "Done. Log in with any seeded email and the password '$PASSWORD'."

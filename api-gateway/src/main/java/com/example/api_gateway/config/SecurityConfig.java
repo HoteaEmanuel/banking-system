@@ -42,7 +42,8 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET, "/actuator/health/**", "/actuator/health").permitAll()
 
                         // Internal service-to-service endpoints: never reachable through the gateway (transaction-service calls account-service directly).
-                        .pathMatchers("/api/v1/accounts/*/deduct/**", "/api/v1/accounts/*/credit/**", "/api/v1/accounts/*/refund/**").denyAll()
+                        .pathMatchers("/api/v1/accounts/*/deduct/**", "/api/v1/accounts/*/credit/**", "/api/v1/accounts/*/refund/**",
+                                "/api/v1/accounts/*/internal/**").denyAll()
 
                         // Public: no session needed. The Stripe webhook is protected by the Stripe signature instead.
                         .pathMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/payments/webhook").permitAll()

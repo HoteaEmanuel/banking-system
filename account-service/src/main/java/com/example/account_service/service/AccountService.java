@@ -97,6 +97,16 @@ public class AccountService {
     }
 
     /**
+     * Balance for internal callers (fraud-service) that act for the system, not for a user, so there is no
+     * ownership check. Only reachable on the service's own port: the gateway denies this path to the outside.
+     */
+    @Transactional(readOnly = true)
+    public BigDecimal getBalanceInternal(String accountNumber) {
+        return this.accountRepository.findByAccountNumber(accountNumber)
+                .orElseThrow(() -> new AccountNotFoundException(accountNumber)).getBalance();
+    }
+
+    /**
      * Block account - called by Fraud Detection Service
      *
      * @param accountNumber

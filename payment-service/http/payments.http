@@ -11,7 +11,7 @@ POST {{host}}/api/v1/payments/create-order
 Content-Type: application/json
 
 {
-  "accountNumber": "{{accountNumber}}",
+  "accountNumber": "723236313465",
   "amount": 25.00,
   "description": "Test top-up"
 }

@@ -22,6 +22,7 @@ public class CreateAccountRequestDTO {
     private String email;
     @NotBlank(message = "Phone number is required")
     @Size(min = 10, max = 10, message = "Phone number must contain 10 digits")
+    @Pattern(regexp = "^\\d{10}$", message = "Phone number must contain 10 digits")
     private String phone;
 
     @NotNull(message = "Initial deposit is required")

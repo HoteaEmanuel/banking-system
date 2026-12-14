@@ -6,6 +6,7 @@ stripe:
   webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
 
 springdoc:
+  default-produces-media-type: application/json   # else the spec says */* and generators skip the response schema
   api-docs:
     path: /v3/api-docs
   swagger-ui:
