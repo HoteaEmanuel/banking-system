@@ -13,6 +13,7 @@ public class AccountMapper {
         AccountResponseDTO response = new AccountResponseDTO();
         response.setId(account.getId());
         response.setAccountNumber(account.getAccountNumber());
+        response.setUserId(account.getUserId());
         response.setAccountHolderName(account.getAccountHolderName());
         response.setEmail(account.getEmail());
         response.setPhone(account.getPhone());

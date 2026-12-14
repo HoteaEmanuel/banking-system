@@ -1,11 +1,12 @@
 package com.example.account_service.service;
 
+import com.example.account_service.security.Caller;
+
 import com.example.account_service.dto.AccountResponseDTO;
 import com.example.account_service.dto.CreateAccountRequestDTO;
 import com.example.account_service.entity.Account;
 import com.example.account_service.entity.AccountStatus;
 import com.example.account_service.entity.AccountType;
-import com.example.account_service.exception.AccountAlreadyExistsException;
 import com.example.account_service.exception.AccountNotActiveException;
 import com.example.account_service.exception.AccountNotFoundException;
 import com.example.account_service.exception.InsufficientFundsException;
@@ -37,14 +38,11 @@ public class AccountService {
     private final SecureRandom secureRandom = new SecureRandom();
 
     @Transactional
-    public AccountResponseDTO createAccount(CreateAccountRequestDTO requestDTO) {
-        log.info("CREATING ACCOUNT FOR: {}", requestDTO.getEmail());
-
-        if (accountRepository.existsByEmail(requestDTO.getEmail())) {
-            throw new AccountAlreadyExistsException();
-        }
+    public AccountResponseDTO createAccount(String userId, CreateAccountRequestDTO requestDTO) {
+        log.info("CREATING ACCOUNT FOR user {}", userId);
 
         Account account = new Account();
+        account.setUserId(userId);
         account.setAccountHolderName(requestDTO.getAccountHolderName());
         account.setEmail(requestDTO.getEmail());
         account.setAccountType(requestDTO.getAccountType());
@@ -70,9 +68,21 @@ public class AccountService {
      * @return
      */
     @Transactional(readOnly = true)
-    public AccountResponseDTO getAccount(String accountNumber) {
-        return accountMapper.toResponse(this.accountRepository.findByAccountNumber(accountNumber)
-                .orElseThrow(() -> new AccountNotFoundException(accountNumber)));
+    public AccountResponseDTO getAccount(Caller caller, String accountNumber) {
+        return accountMapper.toResponse(findVisible(caller, accountNumber));
+    }
+
+
+    private Account findVisible(Caller caller, String accountNumber) {
+        return this.accountRepository.findByAccountNumber(accountNumber)
+                .filter(a -> caller.admin() || a.getUserId().equals(caller.userId()))
+                .orElseThrow(() -> new AccountNotFoundException(accountNumber));
+    }
+
+    /** The caller's own accounts. */
+    @Transactional(readOnly = true)
+    public Page<AccountResponseDTO> getMyAccounts(Caller caller, Pageable pageable) {
+        return accountRepository.findByUserId(caller.userId(), pageable).map(accountMapper::toResponse);
     }
 
     /**
@@ -82,11 +92,8 @@ public class AccountService {
      * @return
      */
     @Transactional(readOnly = true)
-    public BigDecimal getBalance(String accountNumber) {
-        Account account = this.accountRepository.findByAccountNumber(accountNumber)
-                .orElseThrow(() -> new AccountNotFoundException(accountNumber));
-
-        return account.getBalance();
+    public BigDecimal getBalance(Caller caller, String accountNumber) {
+        return findVisible(caller, accountNumber).getBalance();
     }
 
     /**

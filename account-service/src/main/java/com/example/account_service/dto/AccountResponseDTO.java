@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 public class AccountResponseDTO {
     private String id;
     private String accountNumber;
+    private String userId;
     private String accountHolderName;
     private String email;
     private String phone;

@@ -5,7 +5,8 @@
 
 @host = http://localhost:8080
 
-### 1. Create an account (accountHolderName must be 10-100 chars, phone exactly 10 digits)
+### 1. Create an account. It is owned by the logged-in user (taken from the session, a userId in the body is ignored).
+###    (accountHolderName must be 10-100 chars, phone exactly 10 digits)
 ### accountType: SAVING | FIXED_DEPOSIT | CURRENT
 ### The server generates the 12-digit accountNumber; the script below saves it as
 ### {{accountNumber}} and {{senderAccount}} for the other requests (and transactions.http).
@@ -26,7 +27,7 @@ Content-Type: application/json
 %}
 
 ### 2. Create a second account (to test transfers); saved as {{receiverAccount}}
-### (emails and phones must be unique, change them if you run this again)
+### (emails and phones no longer need to be unique: one user can own several accounts)
 POST {{host}}/api/v1/accounts
 Content-Type: application/json
 
@@ -54,7 +55,10 @@ Content-Type: application/json
   "accountType": "SAVING"
 }
 
-### 4a. List all accounts, paged (defaults: page=0, size=20, newest first)
+### 4. List MY accounts, paged (only accounts owned by the logged-in user)
+GET {{host}}/api/v1/accounts/mine
+
+### 4a. [admin only] List all accounts, paged (defaults: page=0, size=20, newest first)
 GET {{host}}/api/v1/accounts
 
 ### 4b. List accounts with explicit paging and sorting
@@ -63,7 +67,7 @@ GET {{host}}/api/v1/accounts?page=0&size=5&sort=createdAt,desc
 ### 4c. Second page of 5
 GET {{host}}/api/v1/accounts?page=1&size=5
 
-### 4. Get an account
+### 4d. Get an account. Somebody else's account answers 404 (admins see all)
 GET {{host}}/api/v1/accounts/{{accountNumber}}
 
 ### 5. Get the balance
@@ -84,7 +88,7 @@ PUT {{host}}/api/v1/accounts/{{accountNumber}}/credit?amount=0
 ### 10. Refund (works on ACTIVE and BLOCKED accounts)
 PUT {{host}}/api/v1/accounts/{{accountNumber}}/refund?amount=5.00
 
-### 11. Block the account (run last; credit/deduct are rejected afterwards)
+### 11. [admin only, 403 for customers] Block the account (run last; credit/deduct are rejected afterwards)
 PATCH {{host}}/api/v1/accounts/{{accountNumber}}/block
 
 ### 12. Unknown account (expects 404 Not Found, application/problem+json)

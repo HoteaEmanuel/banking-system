@@ -2,6 +2,7 @@ package com.example.account_service.controller;
 
 import com.example.account_service.dto.AccountResponseDTO;
 import com.example.account_service.dto.CreateAccountRequestDTO;
+import com.example.account_service.security.Caller;
 import com.example.account_service.service.AccountService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -22,35 +23,46 @@ import java.math.BigDecimal;
 @RequiredArgsConstructor
 public class AccountController {
     private final AccountService accountService;
-    /**
-     * NOTE: once authentication exists this must be restricted to admins.
-     */
+    /** Every account in the system. Admin-only, enforced by SecurityConfig. */
     @GetMapping
     public ResponseEntity<PagedModel<AccountResponseDTO>> getAllAccounts(
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(new PagedModel<>(this.accountService.getAllAccounts(pageable)));
     }
 
-    @GetMapping("/{accountNumber}")
-    public ResponseEntity<AccountResponseDTO> getAccount(@PathVariable String accountNumber) {
-        return ResponseEntity.ok(this.accountService.getAccount(accountNumber));
+    /** The caller's own accounts. */
+    @GetMapping("/mine")
+    public ResponseEntity<PagedModel<AccountResponseDTO>> getMyAccounts(
+            Caller caller,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(new PagedModel<>(this.accountService.getMyAccounts(caller, pageable)));
     }
 
+    @GetMapping("/{accountNumber}")
+    public ResponseEntity<AccountResponseDTO> getAccount(Caller caller, @PathVariable String accountNumber) {
+        return ResponseEntity.ok(this.accountService.getAccount(caller, accountNumber));
+    }
+
+    /** The new account belongs to the caller (taken from the session, never from the request body). */
     @PostMapping
     public ResponseEntity<AccountResponseDTO> createAccount(
+            Caller caller,
             @Valid @RequestBody CreateAccountRequestDTO accountRequestDTO
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(this.accountService.createAccount(accountRequestDTO));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(this.accountService.createAccount(caller.userId(), accountRequestDTO));
     }
 
 
     @GetMapping("/{accountNumber}/balance")
     public ResponseEntity<BigDecimal> getBalance(
+            Caller caller,
             @PathVariable String accountNumber
     ) {
-        return ResponseEntity.ok(this.accountService.getBalance(accountNumber));
+        return ResponseEntity.ok(this.accountService.getBalance(caller, accountNumber));
     }
 
+    /** Admin-only (SecurityConfig). Fraud-service blocks accounts through Kafka, not through this endpoint. */
     @PatchMapping("/{accountNumber}/block")
     public ResponseEntity<String> blockAccount(@PathVariable String accountNumber) {
         this.accountService.blockAccount(accountNumber);

@@ -3,8 +3,8 @@ package com.example.account_service.repository;
 import com.example.account_service.dto.AccountResponseDTO;
 import com.example.account_service.entity.Account;
 import com.example.account_service.entity.AccountStatus;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -16,11 +16,11 @@ import java.util.Optional;
 
 @Repository
 public interface AccountRepository extends JpaRepository<Account, String> {
-    boolean existsByEmail(@NotBlank(message = "Email is required") @Email(message = "Email must be valid") String email);
-
     boolean existsByAccountNumber(String accountNumber);
 
     Optional<Account> findByAccountNumber(String accountNumber);
+
+    Page<Account> findByUserId(String userId, Pageable pageable);
 
     Optional<Account> findByAccountNumberAndAccountStatus(String accountNumber, AccountStatus accountStatus);
 

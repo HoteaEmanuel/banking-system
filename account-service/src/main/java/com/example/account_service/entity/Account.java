@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "accounts")
+@Table(name = "accounts", indexes = @Index(name = "idx_accounts_user_id", columnList = "userId"))
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
@@ -23,12 +23,17 @@ public class Account {
     @Column(nullable = false, unique = true)
     private String accountNumber;
 
+    /** Owner: the auth-service user id. Not a foreign key (different database). A user can own many accounts. */
+    @Column(nullable = false, updatable = false)
+    private String userId;
+
     @Column(unique = false, nullable = false)
     private String accountHolderName;
-    @Column(unique = true, nullable = false)
+    // Contact details, not unique: one person can hold several accounts.
+    @Column(nullable = false)
     private String email;
 
-    @Column(unique = true, nullable = false)
+    @Column(nullable = false)
     private String phone;
 
     @Enumerated(EnumType.STRING)
