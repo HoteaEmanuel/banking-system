@@ -54,7 +54,7 @@ POST {{host}}/api/v1/auth/logout
 ### 5. Any other API call is rejected without a session (401) ...
 GET {{host}}/api/v1/accounts/123456789012/balance
 
-### 6. ... and these are refused for everyone, also admins: internal endpoints are not reachable through the gateway (404).
+### 6. ... and these are refused for everyone, also admins: internal endpoints are not reachable through the gateway (403, or 401 without a session).
 PUT {{host}}/api/v1/accounts/123456789012/credit?amount=10
 
 ### 7. Login as admin

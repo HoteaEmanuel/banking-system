@@ -1,6 +1,6 @@
 package com.example.api_gateway.config;
 
-import com.example.api_gateway.filter.SessionAuthFilter;
+import com.example.api_gateway.security.IdentityHeadersFilter;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cloud.gateway.filter.ratelimit.KeyResolver;
 import org.springframework.context.annotation.Bean;
@@ -18,7 +18,7 @@ public class RateLimitingConfig {
     @Bean
     public KeyResolver keyResolver() {
         return exchange -> {
-            String userId = exchange.getRequest().getHeaders().getFirst(SessionAuthFilter.USER_HEADER);
+            String userId = exchange.getRequest().getHeaders().getFirst(IdentityHeadersFilter.USER_HEADER);
             if (userId != null) return Mono.just("user:" + userId);
             var remoteAddress = exchange.getRequest().getRemoteAddress();
             return Mono.just("ip:" + (remoteAddress != null ? remoteAddress.getAddress().getHostAddress() : "unknown"));
