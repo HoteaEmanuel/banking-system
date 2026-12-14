@@ -26,6 +26,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/v1/accounts/*/deduct", "/api/v1/accounts/*/credit",
                                 "/api/v1/accounts/*/refund").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/accounts/*/internal/balance").permitAll()   // fraud-service
+                        .requestMatchers(HttpMethod.GET, "/api/v1/accounts/*/internal/contact").permitAll()   // notification-service
                         .requestMatchers(HttpMethod.GET, "/api/v1/accounts").hasRole("ADMIN")            // every account
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/accounts/*/block").hasRole("ADMIN")
                         .anyRequest().authenticated())

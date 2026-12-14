@@ -3,9 +3,46 @@ server:
 otp:
   valid-minutes: 5
 
+# Where an account's holder name and email come from (internal endpoint, not routed by the gateway)
+account:
+  service:
+    url: http://localhost:8081
+
+notification:
+  currency: USD          # transfers carry no currency; payments carry their own
+  contact-cache-ttl: 5m
+  # A failed event is retried with growing waits, then moved to "<topic>.DLT" so it cannot block the topic.
+  retry:
+    max-attempts: 4        # retries after the first failure
+    initial-interval: 1s
+    multiplier: 2.0
+    max-interval: 10s
+  # "Already emailed this event to this account" markers, so a redelivered event does not send twice
+  dedupe-ttl: 1d
+  mail:
+    from: ${MAIL_FROM:no-reply@banking.local}   # with Mailtrap Email Sending this must be on a verified domain
+
 spring:
   application:
     name: notification-service
+  # Mailtrap SMTP. Emails are sent only when MAILTRAP_USERNAME is set; otherwise they are logged (see LoggingEmailSender).
+  #   Email Testing (fake inbox):   host sandbox.smtp.mailtrap.io, port 2525, the inbox's username and password
+  #   Email Sending (real delivery): MAILTRAP_HOST=live.smtp.mailtrap.io, port 587, username "api", the API token as password
+  mail:
+    host: ${MAILTRAP_HOST:sandbox.smtp.mailtrap.io}
+    port: ${MAILTRAP_PORT:2525}
+    username: ${MAILTRAP_USERNAME:}
+    password: ${MAILTRAP_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+  data:
+    redis:
+      host: localhost
+      port: 6380
   kafka:
     bootstrap-servers: localhost:9093
     consumer:

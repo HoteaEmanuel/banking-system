@@ -2,6 +2,7 @@ package com.example.account_service.service;
 
 import com.example.common.security.Caller;
 
+import com.example.account_service.dto.AccountContactResponse;
 import com.example.account_service.dto.AccountResponseDTO;
 import com.example.account_service.dto.CreateAccountRequestDTO;
 import com.example.account_service.entity.Account;
@@ -104,6 +105,16 @@ public class AccountService {
     public BigDecimal getBalanceInternal(String accountNumber) {
         return this.accountRepository.findByAccountNumber(accountNumber)
                 .orElseThrow(() -> new AccountNotFoundException(accountNumber)).getBalance();
+    }
+
+    /**
+     * Internal: the holder's name and email, for notification-service to address emails. No owner check.
+     */
+    @Transactional(readOnly = true)
+    public AccountContactResponse getContactInternal(String accountNumber) {
+        Account account = this.accountRepository.findByAccountNumber(accountNumber)
+                .orElseThrow(() -> new AccountNotFoundException(accountNumber));
+        return new AccountContactResponse(account.getAccountHolderName(), account.getEmail());
     }
 
     /**

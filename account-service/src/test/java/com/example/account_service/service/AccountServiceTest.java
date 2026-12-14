@@ -179,6 +179,29 @@ class AccountServiceTest {
     }
 
     @Nested
+    class ContactInternal {
+        @Test
+        void returnsTheHolderNameAndEmailWithoutAnOwnerCheck() {
+            Account a = account("someone-else", "5.00", AccountStatus.ACTIVE);
+            a.setAccountHolderName("Alice Johnson");
+            a.setEmail("alice@example.com");
+            when(accountRepository.findByAccountNumber(NUMBER)).thenReturn(Optional.of(a));
+
+            var contact = service.getContactInternal(NUMBER);
+
+            assertThat(contact.holderName()).isEqualTo("Alice Johnson");
+            assertThat(contact.email()).isEqualTo("alice@example.com");
+        }
+
+        @Test
+        void missingAccountIsNotFound() {
+            when(accountRepository.findByAccountNumber(NUMBER)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> service.getContactInternal(NUMBER)).isInstanceOf(AccountNotFoundException.class);
+        }
+    }
+
+    @Nested
     class Deduct {
         @Test
         void reducesTheBalance() {

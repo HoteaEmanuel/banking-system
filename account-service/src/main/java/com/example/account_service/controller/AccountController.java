@@ -2,6 +2,7 @@ package com.example.account_service.controller;
 
 import io.swagger.v3.oas.annotations.Hidden;
 import org.springdoc.core.annotations.ParameterObject;
+import com.example.account_service.dto.AccountContactResponse;
 import com.example.account_service.dto.AccountResponseDTO;
 import com.example.account_service.dto.CreateAccountRequestDTO;
 import com.example.common.security.Caller;
@@ -72,6 +73,16 @@ public class AccountController {
     @GetMapping("/{accountNumber}/internal/balance")
     public ResponseEntity<BigDecimal> getBalanceInternal(@PathVariable String accountNumber) {
         return ResponseEntity.ok(this.accountService.getBalanceInternal(accountNumber));
+    }
+
+    /**
+     * Internal: holder name and email, called by notification-service to address emails.
+     * Denied by the gateway, open on the service port like the other internal endpoints.
+     */
+    @Hidden   // service-to-service only, not part of the public API spec
+    @GetMapping("/{accountNumber}/internal/contact")
+    public ResponseEntity<AccountContactResponse> getContactInternal(@PathVariable String accountNumber) {
+        return ResponseEntity.ok(this.accountService.getContactInternal(accountNumber));
     }
 
     /** Admin-only (SecurityConfig). Fraud-service blocks accounts through Kafka, not through this endpoint. */
